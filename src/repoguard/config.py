@@ -60,6 +60,14 @@ class Settings(BaseSettings):
     default_repo_path: Path = Field(default=Path("./demo_repo"), alias="DEFAULT_REPO_PATH")
     github_token: str | None = Field(default=None, alias="GITHUB_TOKEN")
 
+    # Optional Langfuse LLM Observability
+    langfuse_public_key: str | None = Field(default=None, alias="LANGFUSE_PUBLIC_KEY")
+    langfuse_secret_key: str | None = Field(default=None, alias="LANGFUSE_SECRET_KEY")
+    langfuse_host: str = Field(
+        default="https://cloud.langfuse.com",
+        alias="LANGFUSE_HOST",
+    )
+
     @model_validator(mode="after")
     def _validate_vertex_config(self) -> Settings:
         if self.google_genai_use_vertexai and not self.google_cloud_project:

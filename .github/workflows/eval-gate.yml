@@ -1,0 +1,40 @@
+name: CI & AI Eval Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test-and-eval-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv & Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Lint with ruff
+        run: uv run ruff check src tests evals
+
+      - name: Run unit & integration tests
+        run: uv run pytest -q --cov=src/repoguard --cov-report=term-missing
+
+      - name: Run AI Eval Gate (offline deterministic mode)
+        env:
+          GOOGLE_GENAI_USE_VERTEXAI: "FALSE"
+          GEMINI_API_KEY: ""
+          NVIDIA_API_KEY: ""
+        run: |
+          if [ -d "./demo_repo/.git" ]; then
+            uv run repoguard eval --gate --min-precision 0.80 --min-recall 0.80 --max-fpr 0.15
+          else
+            echo "demo_repo not present in checkout; skipping git-diff eval gate."
+          fi

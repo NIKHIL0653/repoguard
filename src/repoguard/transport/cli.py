@@ -82,7 +82,12 @@ def review(
 
 
 @app.command("eval")
-def run_eval() -> None:
+def run_eval(
+    gate: Annotated[bool, typer.Option(help="Exit non-zero if eval thresholds fail (for CI)")] = False,
+    min_precision: Annotated[float, typer.Option(help="Minimum precision threshold")] = 0.80,
+    min_recall: Annotated[float, typer.Option(help="Minimum recall threshold")] = 0.80,
+    max_fpr: Annotated[float, typer.Option(help="Maximum false-positive rate threshold")] = 0.15,
+) -> None:
     """Run golden evaluation suite and print precision/recall scorecard."""
     import sys
 
@@ -104,6 +109,19 @@ def run_eval() -> None:
     table.add_row("Avg Latency", f"{report.avg_latency_ms:.0f} ms")
     table.add_row("Avg Cost / PR", f"${report.avg_cost_usd:.4f}")
     console.print(table)
+
+    if gate:
+        failures: list[str] = []
+        if report.precision < min_precision:
+            failures.append(f"precision {report.precision:.1%} < {min_precision:.1%}")
+        if report.recall < min_recall:
+            failures.append(f"recall {report.recall:.1%} < {min_recall:.1%}")
+        if report.false_positive_rate > max_fpr:
+            failures.append(f"false_positive_rate {report.false_positive_rate:.1%} > {max_fpr:.1%}")
+        if failures:
+            console.print(f"[red]Eval gate FAILED:[/red] {', '.join(failures)}")
+            raise typer.Exit(code=1)
+        console.print("[green]Eval gate PASSED.[/green]")
 
 
 @app.command()

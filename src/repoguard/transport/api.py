@@ -134,6 +134,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def api_list_reviews() -> list[dict[str, object]]:
         return store.list_recent_reviews()
 
+    @app.get("/api/metrics")
+    def api_metrics() -> dict[str, Any]:
+        runs = store.list_recent_reviews(limit=100)
+        if not runs:
+            return {
+                "total_runs": 0,
+                "total_accepted": 0,
+                "total_rejected": 0,
+                "suppression_rate": 0.0,
+                "avg_latency_ms": 0.0,
+                "p95_latency_ms": 0.0,
+                "total_cost_usd": 0.0,
+                "runs": [],
+            }
+        latencies = sorted(float(r.get("total_latency_ms", 0.0)) for r in runs)
+        p95_idx = min(len(latencies) - 1, round(0.95 * (len(latencies) - 1)))
+        total_accepted = sum(int(r.get("accepted_count", 0)) for r in runs)
+        total_rejected = sum(int(r.get("rejected_count", 0)) for r in runs)
+        total_candidates = total_accepted + total_rejected
+        return {
+            "total_runs": len(runs),
+            "total_accepted": total_accepted,
+            "total_rejected": total_rejected,
+            "suppression_rate": round((total_rejected / total_candidates) if total_candidates else 0.0, 4),
+            "avg_latency_ms": round(sum(latencies) / len(latencies), 2),
+            "p95_latency_ms": round(latencies[p95_idx], 2),
+            "total_cost_usd": round(sum(float(r.get("estimated_cost_usd", 0.0)) for r in runs), 6),
+            "runs": runs[:20],
+        }
+
     @app.get("/api/reviews/{run_id}")
     def api_get_review(run_id: str) -> dict[str, Any]:
         result = store.get_review(run_id)

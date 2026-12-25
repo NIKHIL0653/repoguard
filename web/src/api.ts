@@ -152,3 +152,30 @@ export async function runEvalSuiteApi(): Promise<EvalReport> {
   const json = (await res.json()) as { report: EvalReport };
   return json.report;
 }
+
+export interface RunSummary {
+  run_id: string;
+  base_ref: string;
+  head_ref: string;
+  risk_tier: string;
+  accepted_count: number;
+  rejected_count: number;
+  total_latency_ms: number;
+  estimated_cost_usd: number;
+}
+
+export interface ObservabilityMetrics {
+  total_runs: number;
+  total_accepted: number;
+  total_rejected: number;
+  suppression_rate: number;
+  avg_latency_ms: number;
+  p95_latency_ms: number;
+  total_cost_usd: number;
+  runs: RunSummary[];
+}
+
+export async function fetchMetrics(): Promise<ObservabilityMetrics> {
+  const res = await fetch("/api/metrics");
+  return (await res.json()) as ObservabilityMetrics;
+}

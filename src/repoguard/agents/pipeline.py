@@ -41,7 +41,7 @@ from repoguard.domain.models import (
     VerifiedFinding,
 )
 from repoguard.infrastructure.mcp_server import RepoToolService
-from repoguard.observability import get_logger, log_event
+from repoguard.observability import LangfuseTracer, get_logger, log_event
 
 logger = get_logger("repoguard.pipeline")
 
@@ -340,7 +340,7 @@ class ReviewOrchestrator:
             tokens=tracker.total_tokens,
             cost_usd=tracker.total_cost_usd,
         )
-        return ReviewResult(
+        result = ReviewResult(
             run_id=run_id,
             repo_path=str(repo_path),
             base_ref=base_ref,
@@ -356,6 +356,24 @@ class ReviewOrchestrator:
             total_tokens=tracker.total_tokens,
             estimated_cost_usd=tracker.total_cost_usd,
         )
+        LangfuseTracer(
+            public_key=self.settings.langfuse_public_key,
+            secret_key=self.settings.langfuse_secret_key,
+            host=self.settings.langfuse_host,
+        ).record_review(
+            run_id=result.run_id,
+            provider=result.provider,
+            base_ref=result.base_ref,
+            head_ref=result.head_ref,
+            risk_tier=result.risk_tier,
+            accepted_count=len(result.accepted),
+            rejected_count=len(result.rejected),
+            total_latency_ms=result.total_latency_ms,
+            total_tokens=result.total_tokens,
+            estimated_cost_usd=result.estimated_cost_usd,
+            traces=result.traces,
+        )
+        return result
 
     async def _run_deterministic_offline(
         self,

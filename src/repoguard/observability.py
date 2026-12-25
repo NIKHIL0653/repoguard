@@ -61,3 +61,75 @@ def log_event(
             "extra_data": fields,
         },
     )
+
+
+class LangfuseTracer:
+    """Optional Langfuse trace/score recorder (no-op when keys are unset)."""
+
+    def __init__(
+        self,
+        *,
+        public_key: str | None,
+        secret_key: str | None,
+        host: str = "https://cloud.langfuse.com",
+    ) -> None:
+        self._client: Any = None
+        if public_key and secret_key:
+            from langfuse import Langfuse
+
+            self._client = Langfuse(
+                public_key=public_key,
+                secret_key=secret_key,
+                host=host,
+            )
+
+    @property
+    def enabled(self) -> bool:
+        return self._client is not None
+
+    def record_review(
+        self,
+        *,
+        run_id: str,
+        provider: str,
+        base_ref: str,
+        head_ref: str,
+        risk_tier: str,
+        accepted_count: int,
+        rejected_count: int,
+        total_latency_ms: float,
+        total_tokens: int,
+        estimated_cost_usd: float,
+        traces: list[Any],
+    ) -> None:
+        """Send one complete review trace, child spans, and KPI scores to Langfuse."""
+        if not self._client:
+            return
+        trace = self._client.trace(
+            id=run_id,
+            name="repoguard.review",
+            input={"base_ref": base_ref, "head_ref": head_ref, "provider": provider},
+            output={
+                "risk_tier": risk_tier,
+                "accepted": accepted_count,
+                "rejected": rejected_count,
+            },
+            metadata={
+                "latency_ms": total_latency_ms,
+                "total_tokens": total_tokens,
+                "estimated_cost_usd": estimated_cost_usd,
+            },
+        )
+        for ev in traces:
+            trace.span(
+                name=f"{ev.agent}.{ev.event_type}",
+                input=ev.payload,
+                metadata={"stage": ev.stage, "latency_ms": ev.latency_ms},
+            )
+        total_candidates = accepted_count + rejected_count
+        suppression_rate = (rejected_count / total_candidates) if total_candidates else 0.0
+        trace.score(name="accepted_findings", value=float(accepted_count))
+        trace.score(name="rejected_findings", value=float(rejected_count))
+        trace.score(name="noise_suppression_rate", value=round(suppression_rate, 4))
+        trace.score(name="estimated_cost_usd", value=estimated_cost_usd)
+        self._client.flush()
