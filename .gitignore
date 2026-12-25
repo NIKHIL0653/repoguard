@@ -1,0 +1,10 @@
+.env
+.venv/
+.repoguard/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+web/node_modules/
+web/dist/
+demo_repo/

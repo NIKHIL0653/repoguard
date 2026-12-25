@@ -1,0 +1,55 @@
+[
+  {
+    "id": "cross-file-signature-break",
+    "category": "logic_contract",
+    "is_negative_control": false,
+    "base_ref": "main",
+    "head_ref": "feat/refund-refactor",
+    "expected_findings": [
+      {
+        "file_path": "payments/service.py",
+        "line_range": [1, 40],
+        "must_mention_any": ["idempotency_key", "checkout.py"],
+        "must_cite_cross_file": "orders/checkout.py"
+      }
+    ]
+  },
+  {
+    "id": "missing-test-coverage",
+    "category": "test_coverage",
+    "is_negative_control": false,
+    "base_ref": "main",
+    "head_ref": "feat/refund-refactor",
+    "expected_findings": [
+      {
+        "file_path": "payments/service.py",
+        "line_range": [1, 40],
+        "must_mention_any": ["test", "idempotency_key", "test_checkout"],
+        "must_cite_cross_file": "tests/test_checkout.py"
+      }
+    ]
+  },
+  {
+    "id": "clean-logging-refactor",
+    "category": "clean_pr",
+    "is_negative_control": true,
+    "base_ref": "main",
+    "head_ref": "feat/safe-logging",
+    "expected_findings": []
+  },
+  {
+    "id": "unsafe-shell-injection",
+    "category": "security",
+    "is_negative_control": false,
+    "base_ref": "main",
+    "head_ref": "feat/unsafe-export",
+    "expected_findings": [
+      {
+        "file_path": "api/webhooks.py",
+        "line_range": [1, 50],
+        "must_mention_any": ["shell=True", "injection"],
+        "must_cite_cross_file": null
+      }
+    ]
+  }
+]
