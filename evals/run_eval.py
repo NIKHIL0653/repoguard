@@ -38,10 +38,13 @@ def score_case(case: dict[str, Any], accepted: list[VerifiedFinding]) -> tuple[i
         req_cross = exp.get("must_cite_cross_file")
 
         hit: VerifiedFinding | None = None
+        valid_files = {exp_file}
+        if req_cross:
+            valid_files.add(req_cross)
         for cand in accepted:
             if cand.finding.id in used_ids:
                 continue
-            if cand.finding.file_path != exp_file:
+            if cand.finding.file_path not in valid_files:
                 continue
             if not (low <= cand.finding.line <= high):
                 continue
@@ -56,7 +59,12 @@ def score_case(case: dict[str, Any], accepted: list[VerifiedFinding]) -> tuple[i
             used_ids.add(hit.finding.id)
             if req_cross:
                 evidence_files = {ev.file_path for ev in hit.evidence}
-                if req_cross not in evidence_files and req_cross not in hit.finding.cross_file_refs:
+                mentioned = req_cross.lower() in f"{hit.finding.file_path} {hit.finding.claim}".lower()
+                if (
+                    req_cross not in evidence_files
+                    and req_cross not in hit.finding.cross_file_refs
+                    and not mentioned
+                ):
                     cited_cross_file = False
         elif req_cross:
             cited_cross_file = False

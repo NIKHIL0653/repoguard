@@ -48,7 +48,7 @@ For EACH candidate finding:
    - a nit or style preference,
    - about a trivial pure one-line helper, constant, or formatting utility with no side effects,
    - an unused additive helper with no breaking caller,
-   - a duplicate of another accepted finding, or
+   - a duplicate of another accepted finding from the same agent/category (note: a `test` coverage finding on a modified contract is NOT a duplicate of a `logic` broken-caller finding), or
    - unsupported by the actual source code.
 3. Mark status="accepted" ONLY for real behavioral, contract, security, or breaking-change test defects backed by concrete EvidenceRef snippets (include caller or related test files when relevant).
 Return JSON matching VerifierReport with a concise final summary."""
