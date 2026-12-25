@@ -12,13 +12,17 @@ Unlike shallow *"send git diff to one prompt"* demos, `repoguard` indexes the re
 
 ### Screenshots
 
-| GitHub PR Review Summary & Inline Comment | Cross-File Caller Detection |
+| GitHub PR | GitHub PR WARNINGS & ALERTS |
 |---|---|
-| ![PR Review Summary](images/github-pr-summary.png) | ![Inline Review Comment](images/github-pr-inline.png) |
+| ![PR Review Summary 1](images/github-pr-summary.png) | ![PR Review Summary 2](images/github-pr-summary-2.png) |
 
-| Langfuse Observability Trace | CI & Live LLM Eval Gate |
+| PR Agent Summary Report | Observability Dashboard |
 |---|---|
-| ![Langfuse Trace](images/langfuse-trace.png) | ![CI Eval Gate](images/ci-eval-gate.png) |
+| ![Inline Review Comment](images/github-pr-inline.png) | ![Langfuse Trace](images/langfuse-trace.png) |
+
+| Eval Gate |
+|---|
+| ![CI Eval Gate](images/ci-eval-gate.png) |
 
 ---
 
