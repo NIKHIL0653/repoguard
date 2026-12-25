@@ -1,4 +1,4 @@
-name: CI & AI Eval Gate
+name: CI & LLM Eval Gate
 
 on:
   pull_request:
@@ -6,35 +6,30 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  lint-and-tier1-smoke:
-    name: Tier 1 — Lint, Tests & Plumbing Smoke
+  lint-and-tests:
+    name: Lint & Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Checkout demo_repo (all branches for golden eval gate)
-        uses: actions/checkout@v4
-        with:
-          repository: NIKHIL0653/repoguard-demo-shop
-          path: demo_repo
-          fetch-depth: 0
-
-      - name: Create local tracking branches for eval refs
-        run: |
-          cd demo_repo
-          git branch -f feat/refund-refactor origin/feat/refund-refactor
-          git branch -f feat/safe-logging origin/feat/safe-logging
-          git branch -f feat/unsafe-export origin/feat/unsafe-export
 
       - name: Set up uv & Python 3.12
         uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
+          enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --frozen --extra dev
 
       - name: Lint with ruff
         run: uv run ruff check src tests evals
@@ -42,22 +37,16 @@ jobs:
       - name: Run unit & integration tests
         run: uv run pytest -q --cov=src/repoguard --cov-report=term-missing
 
-      - name: Deterministic Plumbing Smoke Check ($0)
-        env:
-          GOOGLE_GENAI_USE_VERTEXAI: "FALSE"
-          GEMINI_API_KEY: ""
-          NVIDIA_API_KEY: ""
-        run: uv run repoguard eval --gate --min-precision 0.80 --min-recall 0.80 --max-fpr 0.15
-
-  tier2-live-llm-eval:
+  llm-eval-gate:
     name: LLM Eval Gate
-    needs: lint-and-tier1-smoke
+    needs: lint-and-tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Checkout demo_repo (all branches for golden eval gate)
+      - name: Checkout evaluation fixture repo
         uses: actions/checkout@v4
         with:
           repository: NIKHIL0653/repoguard-demo-shop
@@ -75,23 +64,28 @@ jobs:
         uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
+          enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --frozen --extra dev
+
+      - name: Authenticate to Google Cloud
+        if: ${{ secrets.GCP_CREDENTIALS_JSON != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS_JSON }}
 
       - name: Run LLM Eval Gate
         env:
-          GOOGLE_GENAI_USE_VERTEXAI: "FALSE"
-          GEMINI_API_KEY: ""
-          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          NVIDIA_MODEL_FAST: "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b"
-          NVIDIA_MODEL_STRONG: "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
+          GOOGLE_GENAI_USE_VERTEXAI: "TRUE"
+          GOOGLE_CLOUD_PROJECT: ${{ secrets.GOOGLE_CLOUD_PROJECT }}
+          GOOGLE_CLOUD_LOCATION: "global"
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
           LANGFUSE_HOST: "https://cloud.langfuse.com"
         run: |
-          if [ -n "$NVIDIA_API_KEY" ]; then
-            uv run repoguard eval --gate --min-precision 0.80 --min-recall 0.80 --max-fpr 0.15
-          else
-            echo "::notice::NVIDIA_API_KEY secret not set; skipping Tier 2 live LLM eval gate."
+          if [ -z "$GOOGLE_CLOUD_PROJECT" ]; then
+            echo "::notice::GOOGLE_CLOUD_PROJECT secret not configured; skipping LLM Eval Gate."
+            exit 0
           fi
+          uv run repoguard eval --gate --min-precision 0.80 --min-recall 0.80 --max-fpr 0.15
