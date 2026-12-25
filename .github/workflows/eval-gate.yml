@@ -7,7 +7,8 @@ on:
     branches: [main]
 
 jobs:
-  test-and-eval-gate:
+  lint-and-tier1-smoke:
+    name: Tier 1 — Lint, Tests & Plumbing Smoke
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -41,14 +42,44 @@ jobs:
       - name: Run unit & integration tests
         run: uv run pytest -q --cov=src/repoguard --cov-report=term-missing
 
-      - name: Tier 1 — Plumbing Smoke Check (deterministic, $0)
+      - name: Deterministic Plumbing Smoke Check ($0)
         env:
           GOOGLE_GENAI_USE_VERTEXAI: "FALSE"
           GEMINI_API_KEY: ""
           NVIDIA_API_KEY: ""
         run: uv run repoguard eval --gate --min-precision 0.80 --min-recall 0.80 --max-fpr 0.15
 
-      - name: Tier 2 — Live LLM Eval Gate (NVIDIA NIM Nemotron)
+  tier2-live-llm-eval:
+    name: LLM Eval Gate
+    needs: lint-and-tier1-smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout demo_repo (all branches for golden eval gate)
+        uses: actions/checkout@v4
+        with:
+          repository: NIKHIL0653/repoguard-demo-shop
+          path: demo_repo
+          fetch-depth: 0
+
+      - name: Create local tracking branches for eval refs
+        run: |
+          cd demo_repo
+          git branch -f feat/refund-refactor origin/feat/refund-refactor
+          git branch -f feat/safe-logging origin/feat/safe-logging
+          git branch -f feat/unsafe-export origin/feat/unsafe-export
+
+      - name: Set up uv & Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Run LLM Eval Gate
         env:
           GOOGLE_GENAI_USE_VERTEXAI: "FALSE"
           GEMINI_API_KEY: ""
