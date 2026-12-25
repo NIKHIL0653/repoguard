@@ -41,9 +41,26 @@ jobs:
       - name: Run unit & integration tests
         run: uv run pytest -q --cov=src/repoguard --cov-report=term-missing
 
-      - name: Run AI Eval Gate (offline deterministic mode)
+      - name: Tier 1 — Plumbing Smoke Check (deterministic, $0)
         env:
           GOOGLE_GENAI_USE_VERTEXAI: "FALSE"
           GEMINI_API_KEY: ""
           NVIDIA_API_KEY: ""
         run: uv run repoguard eval --gate --min-precision 0.80 --min-recall 0.80 --max-fpr 0.15
+
+      - name: Tier 2 — Live LLM Eval Gate (NVIDIA NIM Nemotron)
+        env:
+          GOOGLE_GENAI_USE_VERTEXAI: "FALSE"
+          GEMINI_API_KEY: ""
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_MODEL_FAST: "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b"
+          NVIDIA_MODEL_STRONG: "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_HOST: "https://cloud.langfuse.com"
+        run: |
+          if [ -n "$NVIDIA_API_KEY" ]; then
+            uv run repoguard eval --gate --min-precision 0.80 --min-recall 0.80 --max-fpr 0.15
+          else
+            echo "::notice::NVIDIA_API_KEY secret not set; skipping Tier 2 live LLM eval gate."
+          fi
