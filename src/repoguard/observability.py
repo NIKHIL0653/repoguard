@@ -105,10 +105,12 @@ class LangfuseTracer:
         """Send one complete review trace, child spans, and KPI scores to Langfuse."""
         if not self._client:
             return
-        trace = self._client.trace(
-            id=run_id,
+        total_candidates = accepted_count + rejected_count
+        suppression_rate = (rejected_count / total_candidates) if total_candidates else 0.0
+        with self._client.start_as_current_observation(
+            as_type="span",
             name="repoguard.review",
-            input={"base_ref": base_ref, "head_ref": head_ref, "provider": provider},
+            input={"base_ref": base_ref, "head_ref": head_ref, "provider": provider, "run_id": run_id},
             output={
                 "risk_tier": risk_tier,
                 "accepted": accepted_count,
@@ -119,17 +121,23 @@ class LangfuseTracer:
                 "total_tokens": total_tokens,
                 "estimated_cost_usd": estimated_cost_usd,
             },
-        )
-        for ev in traces:
-            trace.span(
-                name=f"{ev.agent}.{ev.event_type}",
-                input=ev.payload,
-                metadata={"stage": ev.stage, "latency_ms": ev.latency_ms},
+        ):
+            for ev in traces:
+                span = self._client.start_observation(
+                    as_type="tool" if ev.event_type == "tool_call" else "span",
+                    name=f"{ev.agent}.{ev.event_type}",
+                    input=ev.payload,
+                    metadata={"stage": ev.stage, "latency_ms": ev.latency_ms},
+                )
+                span.end()
+            self._client.score_current_trace(name="accepted_findings", value=float(accepted_count))
+            self._client.score_current_trace(name="rejected_findings", value=float(rejected_count))
+            self._client.score_current_trace(
+                name="noise_suppression_rate",
+                value=round(suppression_rate, 4),
             )
-        total_candidates = accepted_count + rejected_count
-        suppression_rate = (rejected_count / total_candidates) if total_candidates else 0.0
-        trace.score(name="accepted_findings", value=float(accepted_count))
-        trace.score(name="rejected_findings", value=float(rejected_count))
-        trace.score(name="noise_suppression_rate", value=round(suppression_rate, 4))
-        trace.score(name="estimated_cost_usd", value=estimated_cost_usd)
+            self._client.score_current_trace(
+                name="estimated_cost_usd",
+                value=estimated_cost_usd,
+            )
         self._client.flush()
