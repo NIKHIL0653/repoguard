@@ -3,8 +3,23 @@ name: CI & LLM Eval Gate
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "src/repoguard/**"
+      - "evals/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/eval-gate.yml"
   push:
     branches: [main]
+    paths:
+      - "src/repoguard/**"
+      - "evals/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/eval-gate.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
